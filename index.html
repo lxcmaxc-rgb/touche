@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="投回车测算">
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%232e7d32' width='100' height='100' rx='20'/><text x='50' y='68' text-anchor='middle' fill='white' font-size='50' font-family='sans-serif'>🛺</text></svg>">
+<title>景区租赁车投资回报周期测算</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #e8f5e9 0%, #f1f8e9 50%, #e0f2f1 100%);
+    min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; padding: 20px;
+  }
+  .container {
+    background: rgba(255,255,255,0.95); backdrop-filter: blur(20px);
+    border-radius: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.1);
+    max-width: 960px; width: 100%; padding: 40px;
+  }
+  h1 { font-size: 24px; font-weight: 700; color: #1b5e20; text-align: center; margin-bottom: 20px; }
+
+  .mode-tabs { display: flex; gap: 0; margin-bottom: 24px; border-radius: 14px; overflow: hidden; }
+  .mode-tab {
+    flex: 1; padding: 12px; text-align: center; font-size: 14px; font-weight: 600;
+    cursor: pointer; border: none; background: #e8f5e9; color: #689f63; transition: .2s;
+  }
+  .mode-tab.active { background: #2e7d32; color: #fff; }
+  .mode-tab:hover:not(.active) { background: #c8e6c9; color: #1b5e20; }
+
+  .target-row {
+    display: none; align-items: center; gap: 12px;
+    padding: 14px 18px; background: #fff8e1; border-radius: 14px; margin-bottom: 20px;
+  }
+  .target-row.show { display: flex; }
+  .target-row label { font-size: 14px; font-weight: 600; color: #f57f17; white-space: nowrap; }
+  .target-row input {
+    width: 100px; padding: 8px 12px; border: 1.5px solid #ffe082; border-radius: 10px;
+    font-size: 15px; text-align: center; outline: none; background: #fff;
+  }
+  .target-row input:focus { border-color: #f57f17; }
+  .target-row .unit { font-size: 13px; color: #bfa042; }
+
+  .section {
+    border: 1.5px solid #e8f5e9; border-radius: 16px; padding: 20px;
+    margin-bottom: 14px; background: #fafdfa;
+  }
+  .section-header {
+    font-size: 14px; font-weight: 700; color: #2e7d32; margin-bottom: 14px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-header::before { content: ''; width: 4px; height: 18px; background: #43a047; border-radius: 2px; }
+
+  .input-row { display: grid; gap: 12px; margin-bottom: 10px; }
+  .input-row:last-of-type { margin-bottom: 12px; }
+  .cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .cols-2 { grid-template-columns: 1fr 1fr; }
+
+  .period-header {
+    text-align: center; font-size: 13px; font-weight: 700; padding: 6px 0; border-radius: 8px;
+  }
+  .period-header.weekday { background: #e3f2fd; color: #1565c0; }
+  .period-header.weekend { background: #fff3e0; color: #e65100; }
+  .period-header.holiday { background: #fce4ec; color: #c62828; }
+
+  .form-group { }
+  .form-group label { display: block; font-size: 12px; font-weight: 600; color: #546e7a; margin-bottom: 4px; }
+  .form-group .sublabel { font-weight: 400; color: #90a4ae; font-size: 11px; }
+  .form-group input {
+    width: 100%; padding: 9px 12px; border: 1.5px solid #e0e0e0; border-radius: 10px;
+    font-size: 14px; transition: .2s; outline: none; background: #fff;
+  }
+  .form-group input:focus { border-color: #43a047; box-shadow: 0 0 0 3px rgba(67,160,71,.12); }
+  .form-group input.result-field { background: #e8f5e9; border-color: #43a047; font-weight: 700; color: #1b5e20; }
+  .form-group input.result-field:focus { box-shadow: 0 0 0 3px rgba(67,160,71,.2); }
+
+  .split-row {
+    display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 12px; align-items: end;
+  }
+  .split-total {
+    font-size: 28px; font-weight: 700; padding-bottom: 8px; min-width: 50px; text-align: center;
+  }
+  .split-total.ok { color: #2e7d32; }
+  .split-total.warn { color: #e53935; }
+
+  .calc-preview {
+    font-size: 12px; color: #546e7a; padding: 10px 14px; background: #f0fdf0;
+    border-radius: 10px; border: 1px dashed #c8e6c9; line-height: 1.8;
+  }
+  .calc-preview .formula { color: #90a4ae; }
+  .calc-preview .result { color: #1b5e20; font-weight: 700; }
+  .calc-preview .highlight-row { color: #e65100; font-weight: 600; }
+
+  .btn-row { display: flex; gap: 12px; margin-top: 18px; }
+  .btn { flex: 1; padding: 14px; border: none; border-radius: 14px; font-size: 16px; font-weight: 600; cursor: pointer; transition: .2s; }
+  .btn-primary { background: #2e7d32; color: #fff; }
+  .btn-primary:hover { background: #1b5e20; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(46,125,50,.3); }
+  .btn-secondary { background: #e8f5e9; color: #2e7d32; }
+  .btn-secondary:hover { background: #c8e6c9; }
+
+  .result-area { margin-top: 24px; display: none; }
+  .result-area.show { display: block; }
+
+  .summary {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px;
+  }
+  .summary-card {
+    background: linear-gradient(135deg, #e8f5e9, #f1f8e9); border-radius: 16px;
+    padding: 18px 14px; text-align: center;
+  }
+  .summary-card .value { font-size: 20px; font-weight: 700; color: #1b5e20; margin-bottom: 4px; word-break: break-all; }
+  .summary-card .label { font-size: 12px; color: #689f63; }
+  .summary-card.hl { background: linear-gradient(135deg, #1b5e20, #2e7d32); }
+  .summary-card.hl .value, .summary-card.hl .label { color: #fff; }
+
+  .detail-table { width: 100%; border-collapse: separate; border-spacing: 0 5px; }
+  .detail-table tr td { padding: 10px 16px; font-size: 13px; }
+  .detail-table tr td:first-child { color: #546e7a; width: 210px; }
+  .detail-table tr td:last-child { font-weight: 600; color: #263238; text-align: right; }
+  .detail-table tr:nth-child(odd) td { background: #f5faf5; border-radius: 10px; }
+
+  .progress-section { margin-top: 20px; }
+  .progress-section .label-row { display: flex; justify-content: space-between; font-size: 13px; color: #546e7a; margin-bottom: 6px; }
+  .progress-bar-bg { height: 10px; background: #e0e0e0; border-radius: 10px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; background: linear-gradient(90deg, #43a047, #2e7d32); border-radius: 10px; transition: width .6s ease; width: 0%; }
+  .progress-labels { display: flex; justify-content: space-between; font-size: 11px; color: #90a4ae; margin-top: 4px; }
+
+  .tips { margin-top: 20px; padding: 16px 20px; background: #fff8e1; border-radius: 14px; font-size: 13px; color: #f57f17; display: none; }
+  .tips.show { display: block; }
+
+  @media (max-width: 768px) {
+    body { padding: 0; }
+    .container { padding: 20px 16px; border-radius: 0; max-width: 100%; }
+    .cols-3, .cols-5 { grid-template-columns: 1fr 1fr; }
+    .cols-2 { grid-template-columns: 1fr; }
+    .split-row { grid-template-columns: 1fr 1fr; }
+    .split-total { grid-column: 1 / -1; text-align: center; }
+    .summary { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    h1 { font-size: 20px; }
+    .section { padding: 14px; }
+    .section-header { font-size: 13px; }
+    .form-group input { font-size: 16px; padding: 10px 12px; }
+    .mode-tab { font-size: 12px; padding: 10px 6px; }
+    .btn { font-size: 14px; padding: 12px; }
+    .calc-preview { font-size: 11px; }
+    .summary-card { padding: 14px 10px; }
+    .summary-card .value { font-size: 16px; }
+    .detail-table tr td { font-size: 12px; padding: 8px 12px; }
+    .detail-table tr td:first-child { width: 140px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>景区租赁车投资回报周期测算</h1>
+
+  <div class="mode-tabs">
+    <button class="mode-tab active" data-mode="forward" onclick="setMode('forward')">正算回本周期</button>
+    <button class="mode-tab" data-mode="reverseRent" onclick="setMode('reverseRent')">反求单车每小时租金</button>
+    <button class="mode-tab" data-mode="reverseQty" onclick="setMode('reverseQty')">反求车辆数量</button>
+  </div>
+
+  <div class="target-row" id="targetRow">
+    <label>目标回本周期：</label>
+    <input type="number" id="targetPayback" value="2" min="0.1" step="0.5">
+    <span class="unit">年</span>
+  </div>
+
+  <!-- ===== 模块1：投入与成本 ===== -->
+  <div class="section">
+    <div class="section-header">投入与成本</div>
+    <div class="input-row cols-3">
+      <div class="form-group"><label>单车购置成本 <span class="sublabel">(元/辆)</span></label><input type="number" id="unitCost" value="5000" min="0" step="500"></div>
+      <div class="form-group"><label>车辆数量 <span class="sublabel">(辆)</span></label><input type="number" id="quantity" value="20" min="1" step="1"></div>
+      <div class="form-group"><label>其他一次性投入 <span class="sublabel">(元)</span></label><input type="number" id="otherInvest" value="20000" min="0" step="5000"></div>
+    </div>
+    <div class="input-row cols-3">
+      <div class="form-group"><label>年维护成本 <span class="sublabel">(元/辆/年)</span></label><input type="number" id="maintenance" value="500" min="0" step="100"></div>
+      <div class="form-group"><label>年保险费用 <span class="sublabel">(元/辆/年)</span></label><input type="number" id="insurance" value="300" min="0" step="50"></div>
+      <div class="form-group"><label>年能源费 <span class="sublabel">(元/辆/年)</span></label><input type="number" id="energy" value="800" min="0" step="100"></div>
+    </div>
+    <div class="input-row cols-2">
+      <div class="form-group"><label>场地及管理费 <span class="sublabel">(元/年)</span></label><input type="number" id="overhead" value="30000" min="0" step="5000"></div>
+      <div class="form-group"><label>人工成本 <span class="sublabel">(元/年)</span></label><input type="number" id="labor" value="60000" min="0" step="10000"></div>
+    </div>
+    <div class="calc-preview" id="previewInvest">
+      <span class="formula">计算中…</span>
+    </div>
+  </div>
+
+  <!-- ===== 模块2：客流与天数 ===== -->
+  <div class="section">
+    <div class="section-header">客流与天数</div>
+    <div class="input-row cols-3">
+      <div class="period-header weekday">平日</div>
+      <div class="period-header weekend">周末</div>
+      <div class="period-header holiday">假日</div>
+    </div>
+    <div class="input-row cols-3">
+      <div class="form-group"><label>天数 <span class="sublabel">(天)</span></label><input type="number" id="weekdayDays" value="150" min="0" max="365" step="5"></div>
+      <div class="form-group"><label>天数 <span class="sublabel">(天)</span></label><input type="number" id="weekendDays" value="80" min="0" max="365" step="5"></div>
+      <div class="form-group"><label>天数 <span class="sublabel">(天)</span></label><input type="number" id="holidayDays" value="30" min="0" max="365" step="5"></div>
+    </div>
+    <div class="input-row cols-3">
+      <div class="form-group"><label>总客流 <span class="sublabel">(人次/年)</span></label><input type="number" id="weekdayFlow" value="50000" min="0" step="5000"></div>
+      <div class="form-group"><label>总客流 <span class="sublabel">(人次/年)</span></label><input type="number" id="weekendFlow" value="60000" min="0" step="5000"></div>
+      <div class="form-group"><label>总客流 <span class="sublabel">(人次/年)</span></label><input type="number" id="holidayFlow" value="30000" min="0" step="5000"></div>
+    </div>
+    <div class="calc-preview" id="previewFlow">
+      <span class="formula">计算中…</span>
+    </div>
+  </div>
+
+  <!-- ===== 模块3：转化率与租车时长 ===== -->
+  <div class="section">
+    <div class="section-header">转化率与平均租车时长</div>
+    <div class="input-row cols-3">
+      <div class="period-header weekday">平日</div>
+      <div class="period-header weekend">周末</div>
+      <div class="period-header holiday">假日</div>
+    </div>
+    <div class="input-row cols-3">
+      <div class="form-group"><label>转化率系数 <span class="sublabel">(%)</span></label><input type="number" id="weekdayConv" value="8" min="0" max="100" step="0.5"></div>
+      <div class="form-group"><label>转化率系数 <span class="sublabel">(%)</span></label><input type="number" id="weekendConv" value="12" min="0" max="100" step="0.5"></div>
+      <div class="form-group"><label>转化率系数 <span class="sublabel">(%)</span></label><input type="number" id="holidayConv" value="15" min="0" max="100" step="0.5"></div>
+    </div>
+    <div class="input-row cols-3">
+      <div class="form-group"><label>平均租车时长 <span class="sublabel">(小时)</span></label><input type="number" id="weekdayDuration" value="1.5" min="0" step="0.5"></div>
+      <div class="form-group"><label>平均租车时长 <span class="sublabel">(小时)</span></label><input type="number" id="weekendDuration" value="2" min="0" step="0.5"></div>
+      <div class="form-group"><label>平均租车时长 <span class="sublabel">(小时)</span></label><input type="number" id="holidayDuration" value="2.5" min="0" step="0.5"></div>
+    </div>
+    <div class="calc-preview" id="previewConv">
+      <span class="formula">计算中…</span>
+    </div>
+  </div>
+
+  <!-- ===== 模块4：定价 ===== -->
+  <div class="section">
+    <div class="section-header">定价</div>
+    <div class="input-row cols-2">
+      <div class="form-group">
+        <label>单车每小时租金 <span class="sublabel">(元/小时)</span></label>
+        <input type="number" id="hourlyRent" value="30" min="0" step="1">
+      </div>
+    </div>
+    <div class="calc-preview" id="previewPricing">
+      <span class="formula">计算中…</span>
+    </div>
+  </div>
+
+  <!-- ===== 模块5：三方分成 ===== -->
+  <div class="section">
+    <div class="section-header">三方分成 <span style="font-weight:400;font-size:12px;color:#90a4ae;">（总和 = 100%）</span></div>
+    <div class="split-row">
+      <div class="form-group"><label>景区分成比例 <span class="sublabel">(%)</span></label><input type="number" id="scenicShare" value="30" min="0" max="100" step="1"></div>
+      <div class="form-group"><label>运营方分成比例 <span class="sublabel">(%)</span></label><input type="number" id="operatorShare" value="30" min="0" max="100" step="1"></div>
+      <div class="form-group"><label>投资方分成比例 <span class="sublabel">(%)</span></label><input type="number" id="investorShare" value="40" min="0" max="100" step="1"></div>
+      <div class="split-total ok" id="splitTotal">100%</div>
+    </div>
+    <div class="calc-preview" id="previewSplit">
+      <span class="formula">计算中…</span>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-primary" onclick="calc()">开始测算</button>
+    <button class="btn btn-secondary" onclick="resetAll()">重置数据</button>
+  </div>
+
+  <div class="result-area" id="resultArea">
+    <div class="summary">
+      <div class="summary-card hl">
+        <div class="value" id="rPayback">—</div>
+        <div class="label" id="rPaybackLabel">预估回本周期</div>
+      </div>
+      <div class="summary-card">
+        <div class="value" id="rTotalInvest">—</div>
+        <div class="label">总投资额</div>
+      </div>
+      <div class="summary-card">
+        <div class="value" id="rAnnualIncome">—</div>
+        <div class="label">投资方年净收益</div>
+      </div>
+      <div class="summary-card">
+        <div class="value" id="rAnnualReturn">—</div>
+        <div class="label">年化收益率</div>
+      </div>
+    </div>
+
+    <table class="detail-table">
+      <tr><td>总客流量（全年）</td><td id="dTotalFlow">—</td></tr>
+      <tr><td>年总营收</td><td id="dRevenue">—</td></tr>
+      <tr><td>年运营成本</td><td id="dTotalCost">—</td></tr>
+      <tr><td>可分配利润</td><td id="dGrossProfit">—</td></tr>
+      <tr><td>投资方年净收益</td><td id="dNetIncome">—</td></tr>
+      <tr><td>总投资额</td><td id="dInvest">—</td></tr>
+      <tr><td>预估回本周期</td><td id="dPaybackPeriod">—</td></tr>
+      <tr><td>年化收益率</td><td id="dReturnRate">—</td></tr>
+    </table>
+
+    <div class="progress-section">
+      <div class="label-row">
+        <span>回本进度</span>
+        <span id="progressText">0%</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progressFill"></div>
+      </div>
+      <div class="progress-labels">
+        <span>投入</span>
+        <span>回本</span>
+        <span>盈利</span>
+      </div>
+    </div>
+
+    <div class="tips" id="tipsArea"></div>
+  </div>
+</div>
+
+<script>
+// ===== 模式切换 =====
+let currentMode = 'forward';
+let splitEditing = null;
+
+function setMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+  document.querySelector(`[data-mode="${mode}"]`).classList.add('active');
+  const targetRow = document.getElementById('targetRow');
+  const qtyInput = document.getElementById('quantity');
+  const rentInput = document.getElementById('hourlyRent');
+  if (mode === 'forward') {
+    targetRow.classList.remove('show');
+    qtyInput.classList.remove('result-field');
+    rentInput.classList.remove('result-field');
+    document.getElementById('rPaybackLabel').textContent = '预估回本周期';
+  } else if (mode === 'reverseRent') {
+    targetRow.classList.add('show');
+    qtyInput.classList.remove('result-field');
+    rentInput.classList.add('result-field');
+    document.getElementById('rPaybackLabel').textContent = '目标回本周期';
+  } else if (mode === 'reverseQty') {
+    targetRow.classList.add('show');
+    qtyInput.classList.add('result-field');
+    rentInput.classList.remove('result-field');
+    document.getElementById('rPaybackLabel').textContent = '目标回本周期';
+  }
+  updateAllPreviews();
+  calc();
+}
+
+// ===== 三方分成联动 =====
+const splitIds = ['scenicShare', 'operatorShare', 'investorShare'];
+splitIds.forEach(id => {
+  document.getElementById(id).addEventListener('focus', () => { splitEditing = id; });
+  document.getElementById(id).addEventListener('input', () => {
+    if (splitEditing !== id) return;
+    const changed = parseFloat(document.getElementById(id).value) || 0;
+    const others = splitIds.filter(x => x !== id);
+    const oldSum = others.reduce((s, x) => s + (parseFloat(document.getElementById(x).value) || 0), 0);
+    const remaining = Math.max(0, 100 - changed);
+    if (oldSum > 0) {
+      others.forEach(x => {
+        const oldVal = parseFloat(document.getElementById(x).value) || 0;
+        document.getElementById(x).value = Math.round(remaining * (oldVal / oldSum));
+      });
+    } else {
+      const each = Math.floor(remaining / others.length);
+      others.forEach((x, i) => {
+        document.getElementById(x).value = i === others.length - 1 ? remaining - each * (others.length - 1) : each;
+      });
+    }
+    updateSplitTotal();
+    updateAllPreviews();
+  });
+});
+function updateSplitTotal() {
+  const sum = splitIds.reduce((s, id) => s + (parseFloat(document.getElementById(id).value) || 0), 0);
+  const el = document.getElementById('splitTotal');
+  el.textContent = sum + '%';
+  el.className = 'split-total ' + (sum === 100 ? 'ok' : 'warn');
+}
+updateSplitTotal();
+
+// ===== 读取变量 =====
+function getVars() {
+  const v = {};
+  v.unitCost = parseFloat(document.getElementById('unitCost').value) || 0;
+  v.quantity = parseInt(document.getElementById('quantity').value) || 1;
+  v.otherInvest = parseFloat(document.getElementById('otherInvest').value) || 0;
+  v.maintenance = parseFloat(document.getElementById('maintenance').value) || 0;
+  v.insurance = parseFloat(document.getElementById('insurance').value) || 0;
+  v.energy = parseFloat(document.getElementById('energy').value) || 0;
+  v.overhead = parseFloat(document.getElementById('overhead').value) || 0;
+  v.labor = parseFloat(document.getElementById('labor').value) || 0;
+  v.weekdayDays = parseInt(document.getElementById('weekdayDays').value) || 0;
+  v.weekendDays = parseInt(document.getElementById('weekendDays').value) || 0;
+  v.holidayDays = parseInt(document.getElementById('holidayDays').value) || 0;
+  v.weekdayFlow = parseFloat(document.getElementById('weekdayFlow').value) || 0;
+  v.weekendFlow = parseFloat(document.getElementById('weekendFlow').value) || 0;
+  v.holidayFlow = parseFloat(document.getElementById('holidayFlow').value) || 0;
+  v.weekdayConv = (parseFloat(document.getElementById('weekdayConv').value) || 0) / 100;
+  v.weekendConv = (parseFloat(document.getElementById('weekendConv').value) || 0) / 100;
+  v.holidayConv = (parseFloat(document.getElementById('holidayConv').value) || 0) / 100;
+  v.weekdayDuration = parseFloat(document.getElementById('weekdayDuration').value) || 0;
+  v.weekendDuration = parseFloat(document.getElementById('weekendDuration').value) || 0;
+  v.holidayDuration = parseFloat(document.getElementById('holidayDuration').value) || 0;
+  v.hourlyRent = parseFloat(document.getElementById('hourlyRent').value) || 0;
+  v.scenicShare = (parseFloat(document.getElementById('scenicShare').value) || 0) / 100;
+  v.operatorShare = (parseFloat(document.getElementById('operatorShare').value) || 0) / 100;
+  v.investorShare = (parseFloat(document.getElementById('investorShare').value) || 0) / 100;
+  v.targetPayback = parseFloat(document.getElementById('targetPayback').value) || 0;
+  return v;
+}
+
+// ===== 实时更新各模块的计算预览 =====
+function updateAllPreviews() {
+  const v = getVars();
+  const fmt = x => x.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const fmt2 = x => x.toFixed(2);
+
+  // 模块1：投入与成本
+  const varPer = v.maintenance + v.insurance + v.energy;
+  const invest = v.unitCost * v.quantity;
+  const totalInvest = invest + v.otherInvest;
+  const opCost = varPer * v.quantity + v.overhead + v.labor;
+  document.getElementById('previewInvest').innerHTML =
+    '<div>总投资 = <span class="formula">单车成本 × 车辆数 + 其他 = '
+    + fmt(v.unitCost) + ' × ' + v.quantity + ' + ' + fmt(v.otherInvest)
+    + '</span> = <span class="result">¥' + fmt(totalInvest) + '</span></div>'
+    + '<div>年运营成本 = <span class="formula">(维护+保险+能源) × 车辆数 + 场地 + 人工 = '
+    + '(' + fmt(v.maintenance) + '+' + fmt(v.insurance) + '+' + fmt(v.energy) + ') × ' + v.quantity + ' + ' + fmt(v.overhead) + ' + ' + fmt(v.labor)
+    + '</span> = <span class="result">¥' + fmt(opCost) + '</span></div>';
+
+  // 模块2：客流与天数
+  const totalFlow = v.weekdayFlow + v.weekendFlow + v.holidayFlow;
+  document.getElementById('previewFlow').innerHTML =
+    '<div>总客流量 = <span class="formula">平日 ' + fmt(v.weekdayFlow) + ' + 周末 ' + fmt(v.weekendFlow) + ' + 假日 ' + fmt(v.holidayFlow)
+    + '</span> = <span class="result">' + fmt(totalFlow) + ' 人次</span></div>'
+    + '<div>日均客流 = 平日 <span class="result">' + (v.weekdayDays > 0 ? fmt2(v.weekdayFlow / v.weekdayDays) : '—') + '</span>'
+    + ' | 周末 <span class="result">' + (v.weekendDays > 0 ? fmt2(v.weekendFlow / v.weekendDays) : '—') + '</span>'
+    + ' | 假日 <span class="result">' + (v.holidayDays > 0 ? fmt2(v.holidayFlow / v.holidayDays) : '—') + '</span> 人次/天</div>';
+
+  // 模块3：转化率与租车时长
+  const wdTrips = v.weekdayFlow * v.weekdayConv;
+  const weTrips = v.weekendFlow * v.weekendConv;
+  const hdTrips = v.holidayFlow * v.holidayConv;
+  const wdHours = wdTrips * v.weekdayDuration;
+  const weHours = weTrips * v.weekendDuration;
+  const hdHours = hdTrips * v.holidayDuration;
+  const totalHours = wdHours + weHours + hdHours;
+  document.getElementById('previewConv').innerHTML =
+    '<div><span style="color:#1565c0;">平日</span>：租车人次 = ' + fmt(v.weekdayFlow) + ' × ' + fmt2(v.weekdayConv * 100) + '% = <span class="result">' + fmt2(wdTrips) + ' 人次</span>'
+    + '　→　总时长 = ' + fmt2(wdTrips) + ' × ' + fmt2(v.weekdayDuration) + 'h = <span class="result">' + fmt2(wdHours) + ' 小时</span></div>'
+    + '<div><span style="color:#e65100;">周末</span>：租车人次 = ' + fmt(v.weekendFlow) + ' × ' + fmt2(v.weekendConv * 100) + '% = <span class="result">' + fmt2(weTrips) + ' 人次</span>'
+    + '　→　总时长 = ' + fmt2(weTrips) + ' × ' + fmt2(v.weekendDuration) + 'h = <span class="result">' + fmt2(weHours) + ' 小时</span></div>'
+    + '<div><span style="color:#c62828;">假日</span>：租车人次 = ' + fmt(v.holidayFlow) + ' × ' + fmt2(v.holidayConv * 100) + '% = <span class="result">' + fmt2(hdTrips) + ' 人次</span>'
+    + '　→　总时长 = ' + fmt2(hdTrips) + ' × ' + fmt2(v.holidayDuration) + 'h = <span class="result">' + fmt2(hdHours) + ' 小时</span></div>'
+    + '<div style="margin-top:4px;padding-top:6px;border-top:1px solid #c8e6c9;">全年总租车时长 = <span class="highlight-row">' + fmt2(totalHours) + ' 小时</span></div>';
+
+  // 模块4：定价
+  const revenue = totalHours * v.hourlyRent;
+  document.getElementById('previewPricing').innerHTML =
+    '<div>年总营收 = <span class="formula">总租车时长 × 每小时租金 = ' + fmt2(totalHours) + ' × ' + fmt2(v.hourlyRent)
+    + '</span> = <span class="result">¥' + fmt(revenue) + '</span></div>';
+
+  // 模块5：分成（不依赖反算，只展示原始数据流）
+  const grossProfit = revenue - opCost;
+  const netIncome = grossProfit * v.investorShare;
+  document.getElementById('previewSplit').innerHTML =
+    '<div>可分配利润 = <span class="formula">年总营收 − 年运营成本 = ¥' + fmt(revenue) + ' − ¥' + fmt(opCost)
+    + '</span> = <span class="result">¥' + fmt(grossProfit) + '</span></div>'
+    + '<div>投资方年净收益 = <span class="formula">可分配利润 × 投资方分成比例 = ¥' + fmt(grossProfit) + ' × ' + fmt2(v.investorShare * 100) + '%'
+    + '</span> = <span class="result">¥' + fmt(netIncome) + '</span></div>';
+}
+
+// ===== 核心计算 =====
+function calc() {
+  let v = getVars();
+
+  const varPer = v.maintenance + v.insurance + v.energy;
+  const wdTrips = v.weekdayFlow * v.weekdayConv;
+  const weTrips = v.weekendFlow * v.weekendConv;
+  const hdTrips = v.holidayFlow * v.holidayConv;
+  const wdHours = wdTrips * v.weekdayDuration;
+  const weHours = weTrips * v.weekendDuration;
+  const hdHours = hdTrips * v.holidayDuration;
+  const totalRentalHours = wdHours + weHours + hdHours;
+
+  let invest = v.unitCost * v.quantity;
+  let totalInvest = invest + v.otherInvest;
+  let opCost = varPer * v.quantity + v.overhead + v.labor;
+  let revenue = totalRentalHours * v.hourlyRent;
+  let gross = revenue - opCost;
+  let net = gross * v.investorShare;
+
+  // ---- 反算逻辑 ----
+  if (currentMode === 'reverseRent') {
+    if (v.targetPayback > 0 && totalInvest > 0 && totalRentalHours > 0 && v.investorShare > 0) {
+      const neededNet = totalInvest / v.targetPayback;
+      const neededGross = neededNet / v.investorShare;
+      const neededRevenue = neededGross + opCost;
+      v.hourlyRent = Math.max(0, neededRevenue / totalRentalHours);
+      document.getElementById('hourlyRent').value = v.hourlyRent.toFixed(2);
+      revenue = totalRentalHours * v.hourlyRent;
+      gross = revenue - opCost;
+      net = gross * v.investorShare;
+    }
+  } else if (currentMode === 'reverseQty') {
+    const fixedCost = v.overhead + v.labor;
+    if (v.targetPayback > 0 && v.investorShare > 0) {
+      const num = v.targetPayback * v.investorShare * (revenue - fixedCost) - v.otherInvest;
+      const den = v.unitCost + v.targetPayback * v.investorShare * varPer;
+      if (den > 0) {
+        v.quantity = Math.max(0, Math.round(num / den));
+        document.getElementById('quantity').value = v.quantity;
+        invest = v.unitCost * v.quantity;
+        totalInvest = invest + v.otherInvest;
+        opCost = varPer * v.quantity + v.overhead + v.labor;
+        gross = revenue - opCost;
+        net = gross * v.investorShare;
+      }
+    }
+  }
+
+  // 最终值
+  invest = v.unitCost * v.quantity;
+  totalInvest = invest + v.otherInvest;
+  opCost = varPer * v.quantity + v.overhead + v.labor;
+  revenue = totalRentalHours * v.hourlyRent;
+  gross = revenue - opCost;
+  net = gross * v.investorShare;
+
+  const totalFlow = v.weekdayFlow + v.weekendFlow + v.holidayFlow;
+
+  let finalPayback = Infinity;
+  if (net > 0 && totalInvest > 0) finalPayback = totalInvest / net;
+
+  const returnRate = totalInvest > 0 ? (net / totalInvest) * 100 : 0;
+  const paybackMonths = finalPayback !== Infinity ? finalPayback * 12 : Infinity;
+
+  let paybackDisplay, progress;
+  if (finalPayback === Infinity || finalPayback <= 0) {
+    paybackDisplay = '无法回本';
+    progress = 0;
+  } else if (paybackMonths < 1) {
+    paybackDisplay = '约 ' + Math.ceil(finalPayback * 365) + ' 天';
+  } else if (paybackMonths < 24) {
+    const m = Math.floor(paybackMonths);
+    const d = Math.round((paybackMonths - m) * 30);
+    paybackDisplay = d > 0 ? m + ' 个月 ' + d + ' 天' : m + ' 个月';
+  } else {
+    const y = Math.floor(finalPayback);
+    const m = Math.round((finalPayback - y) * 12);
+    paybackDisplay = m > 0 ? y + ' 年 ' + m + ' 个月' : y + ' 年';
+  }
+
+  if (finalPayback !== Infinity && finalPayback > 0) {
+    progress = Math.min(100, (3 / finalPayback) * 100);
+  } else {
+    progress = 0;
+  }
+
+  let tipsText = '', tipsClass = 'tips';
+  if (net <= 0) {
+    tipsText = '⚠️ 投资方净收益为负，项目无法回本。建议提高租金、增加客流或调整分成比例。';
+    tipsClass = 'tips show';
+  } else if (paybackMonths > 60) {
+    tipsText = '⏳ 回本周期超过5年，投资回报率偏低。建议优化成本结构或调整定价策略。';
+    tipsClass = 'tips show';
+  } else if (paybackMonths <= 12) {
+    tipsText = '✅ 回本周期在1年以内，投资回报率优秀！该项目盈利能力很强。';
+    tipsClass = 'tips show';
+  } else if (paybackMonths <= 24) {
+    tipsText = '👍 回本周期在2年以内，投资回报良好，属于优质项目。';
+    tipsClass = 'tips show';
+  }
+
+  // ---- 渲染 ----
+  const fmt = x => '¥' + x.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  document.getElementById('rPayback').textContent = paybackDisplay;
+  document.getElementById('rTotalInvest').textContent = fmt(totalInvest);
+  document.getElementById('rAnnualIncome').textContent = net >= 0 ? fmt(net) : '-' + fmt(Math.abs(net));
+  document.getElementById('rAnnualReturn').textContent = returnRate > 0 ? returnRate.toFixed(1) + '%' : '—';
+
+  document.getElementById('dTotalFlow').textContent = totalFlow.toLocaleString() + ' 人次';
+  document.getElementById('dRevenue').textContent = fmt(revenue);
+  document.getElementById('dTotalCost').textContent = fmt(opCost);
+  document.getElementById('dGrossProfit').textContent = gross >= 0 ? fmt(gross) : '-' + fmt(Math.abs(gross));
+  document.getElementById('dNetIncome').textContent = net >= 0 ? fmt(net) : '-' + fmt(Math.abs(net));
+  document.getElementById('dInvest').textContent = fmt(totalInvest) + '（购置 ' + fmt(invest) + ' + 其他 ' + fmt(v.otherInvest) + '）';
+  document.getElementById('dPaybackPeriod').textContent = paybackDisplay;
+  document.getElementById('dReturnRate').textContent = returnRate > 0 ? returnRate.toFixed(1) + '%' : '—';
+
+  document.getElementById('progressFill').style.width = progress + '%';
+  document.getElementById('progressText').textContent = progress.toFixed(0) + '%';
+
+  const tips = document.getElementById('tipsArea');
+  tips.textContent = tipsText;
+  tips.className = tipsClass;
+
+  document.getElementById('resultArea').classList.add('show');
+
+  // 同步刷新所有模块预览
+  updateAllPreviews();
+}
+
+function resetAll() {
+  document.getElementById('unitCost').value = 5000;
+  document.getElementById('quantity').value = 20;
+  document.getElementById('otherInvest').value = 20000;
+  document.getElementById('maintenance').value = 500;
+  document.getElementById('insurance').value = 300;
+  document.getElementById('energy').value = 800;
+  document.getElementById('overhead').value = 30000;
+  document.getElementById('labor').value = 60000;
+  document.getElementById('weekdayDays').value = 150;
+  document.getElementById('weekendDays').value = 80;
+  document.getElementById('holidayDays').value = 30;
+  document.getElementById('weekdayFlow').value = 50000;
+  document.getElementById('weekendFlow').value = 60000;
+  document.getElementById('holidayFlow').value = 30000;
+  document.getElementById('weekdayConv').value = 8;
+  document.getElementById('weekendConv').value = 12;
+  document.getElementById('holidayConv').value = 15;
+  document.getElementById('weekdayDuration').value = 1.5;
+  document.getElementById('weekendDuration').value = 2;
+  document.getElementById('holidayDuration').value = 2.5;
+  document.getElementById('hourlyRent').value = 30;
+  document.getElementById('scenicShare').value = 30;
+  document.getElementById('operatorShare').value = 30;
+  document.getElementById('investorShare').value = 40;
+  updateSplitTotal();
+  document.getElementById('targetPayback').value = 2;
+  updateAllPreviews();
+  calc();
+}
+
+// 所有输入框实时更新预览
+document.querySelectorAll('input[type="number"]').forEach(el => {
+  el.addEventListener('input', updateAllPreviews);
+  el.addEventListener('keydown', e => { if (e.key === 'Enter') calc(); });
+});
+
+updateAllPreviews();
+calc();
+</script>
+</body>
+</html>
