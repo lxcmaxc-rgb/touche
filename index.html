@@ -20,7 +20,16 @@
     border-radius: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.1);
     max-width: 960px; width: 100%; padding: 28px 32px;
   }
-  h1 { font-size: 22px; font-weight: 700; color: #1b5e20; text-align: center; margin-bottom: 16px; }
+  h1 { font-size: 22px; font-weight: 700; color: #1b5e20; text-align: center; margin-bottom: 12px; }
+
+	  .scenic-row { text-align: center; margin-bottom: 14px; }
+	  .scenic-row input {
+	    width: 260px; padding: 8px 14px; border: 1.5px solid #c8e6c9; border-radius: 10px;
+	    font-size: 14px; text-align: center; outline: none; background: #fff;
+	    transition: .2s;
+	  }
+	  .scenic-row input:focus { border-color: #43a047; box-shadow: 0 0 0 3px rgba(67,160,71,.12); }
+	  .scenic-row input::placeholder { color: #bdbdbd; }
 
   .mode-tabs { display: flex; gap: 0; margin-bottom: 14px; border-radius: 12px; overflow: hidden; }
   .mode-tab {
@@ -163,6 +172,8 @@
   .btn-primary:hover { background: #1b5e20; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(46,125,50,.3); }
   .btn-secondary { background: #e8f5e9; color: #2e7d32; }
   .btn-secondary:hover { background: #c8e6c9; }
+	  .btn-export { background: #fff; color: #2e7d32; border: 1.5px solid #c8e6c9; }
+	  .btn-export:hover { background: #f5faf5; border-color: #43a047; }
 
   @media (max-width: 768px) {
     body { padding: 0; }
@@ -176,7 +187,8 @@
     .section { padding: 10px 12px; }
     .section-header { font-size: 12px; }
     .form-group input { font-size: 15px; padding: 8px 10px; }
-    .mode-tab { font-size: 10px; padding: 8px 3px; }
+    .scenic-row input { width: 200px; font-size: 13px; }
+	    .mode-tab { font-size: 10px; padding: 8px 3px; }
     .btn { font-size: 14px; padding: 10px; }
     .calc-preview { font-size: 10px; }
     .summary-card, .my-card { padding: 10px 8px; }
@@ -194,6 +206,10 @@
 
 <div class="container">
   <h1>景区租赁车投资回报周期测算</h1>
+
+  <div class="scenic-row">
+    <input type="text" id="scenicName" placeholder="输入景区名称（用于导出）" maxlength="50">
+  </div>
 
   <div class="mode-tabs">
     <button class="mode-tab active" data-mode="forward" onclick="setMode('forward')">正算回本</button>
@@ -399,6 +415,7 @@
   <div class="btn-row">
     <button class="btn btn-primary" onclick="calc()">开始测算</button>
     <button class="btn btn-secondary" onclick="resetAll()">重置数据</button>
+	    <button class="btn btn-export" onclick="exportExcel()">导出Excel</button>
   </div>
 </div>
 
@@ -923,6 +940,124 @@ function calc() {
   }
 
   updateAllPreviews();
+}
+
+function exportExcel() {
+  const scenicName = document.getElementById('scenicName').value.trim() || '未命名景区';
+  const v = getVars();
+  const fmt = x => '¥' + x.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const fmt2 = x => x.toFixed(2);
+  const now = new Date();
+  const dateStr = now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日';
+
+  const totalHours = calcAnnualHours(v, v.quantity);
+  const invest = v.unitCost * v.quantity;
+  const totalInvest = invest + v.otherInvest;
+  const varPer = v.maintenance + v.insurance + v.energy;
+  const opCost = varPer * v.quantity + v.overhead + v.labor;
+  const revenue = totalHours * v.hourlyRent;
+  const gross = revenue - opCost;
+  const net = gross * v.investorShare;
+  const totalFlow = v.weekdayFlow + v.weekendFlow + v.holidayFlow;
+  let finalPayback = Infinity;
+  if (net > 0 && totalInvest > 0) finalPayback = totalInvest / net;
+  const paybackMonths = finalPayback !== Infinity ? finalPayback * 12 : Infinity;
+  const returnRate = totalInvest > 0 ? (net / totalInvest) * 100 : 0;
+  const rating = getRating(paybackMonths);
+
+  let paybackDisplay;
+  if (finalPayback === Infinity || finalPayback <= 0) paybackDisplay = '无法回本';
+  else if (paybackMonths < 1) paybackDisplay = '约 ' + Math.ceil(finalPayback * 365) + ' 天';
+  else if (paybackMonths < 24) { const m = Math.floor(paybackMonths); const d = Math.round((paybackMonths - m) * 30); paybackDisplay = d > 0 ? m + '月' + d + '天' : m + '个月'; }
+  else { const y = Math.floor(finalPayback); const m = Math.round((finalPayback - y) * 12); paybackDisplay = m > 0 ? y + '年' + m + '月' : y + '年'; }
+
+  const cells = (arr) => arr.map(c => '<td>' + c + '</td>').join('');
+  const hdr = (title, cols) => '<tr><th colspan="' + cols + '" style="background:#e8f5e9;color:#2e7d32;">' + title + '</th></tr>';
+
+  let html = '<!DOCTYPE html>\n<html lang="zh-CN">\n<head><meta charset="UTF-8"><title>' + scenicName + ' 投回测算报告</title>\n<style>\n  body { font-family: "Microsoft YaHei", sans-serif; padding: 20px 30px; }\n  h1 { font-size: 18px; color: #1b5e20; margin-bottom: 0; }\n  .date { font-size: 12px; color: #999; margin-bottom: 16px; }\n  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 12px; }\n  th { background: #e8f5e9; color: #2e7d32; padding: 7px 10px; text-align: left; font-weight: 700; border: 1px solid #c8e6c9; }\n  td { padding: 6px 10px; border: 1px solid #e0e0e0; }\n  td:nth-child(even) { font-weight: 600; text-align: right; }\n  .v3 td:nth-child(2), .v3 td:nth-child(4), .v3 td:nth-child(6) { text-align: right; font-weight: 600; }\n  .v3 td:nth-child(1), .v3 td:nth-child(3), .v3 td:nth-child(5) { color: #666; }\n</style></head>\n<body>\n<h1>' + scenicName + ' 投资回报周期测算报告 &nbsp; <span style="font-size:14px;color:#666;">' + dateStr + '</span></h1>\n';
+
+  // 测算结果
+  html += '<table>' + hdr('测算结果', 4) + '\n';
+  html += '<tr>' + cells(['回本周期', paybackDisplay, '评级', rating.grade + '（' + rating.desc + '）']) + '</tr>\n';
+  html += '<tr>' + cells(['总投资额', fmt(totalInvest), '年化收益率', returnRate > 0 ? returnRate.toFixed(1) + '%' : '—']) + '</tr>\n';
+  html += '<tr>' + cells(['投资方年净收益', (net >= 0 ? '' : '-') + fmt(Math.abs(net)), '投资回报率', totalInvest > 0 ? ((net / totalInvest) * 100).toFixed(1) + '%' : '—']) + '</tr>\n';
+  html += '<tr>' + cells(['年总营收', fmt(revenue), '年运营成本', fmt(opCost)]) + '</tr>\n';
+  html += '<tr>' + cells(['可分配利润', (gross >= 0 ? '' : '-') + fmt(Math.abs(gross)), '全年总客流量', totalFlow.toLocaleString() + ' 人次']) + '</tr>\n';
+  html += '</table>\n';
+
+  // 投入与成本
+  html += '<table>' + hdr('投入与成本', 4) + '\n';
+  html += '<tr>' + cells(['单车购置成本', fmt(v.unitCost) + ' /辆', '车辆数量', v.quantity + ' 辆']) + '</tr>\n';
+  html += '<tr>' + cells(['其他一次性投入', fmt(v.otherInvest), '车辆购置总额', fmt(invest)]) + '</tr>\n';
+  html += '<tr>' + cells(['年维护成本', fmt(v.maintenance) + ' /辆', '年保险费用', fmt(v.insurance) + ' /辆']) + '</tr>\n';
+  html += '<tr>' + cells(['年能源费', fmt(v.energy) + ' /辆', '场地及管理费', fmt(v.overhead) + ' /年']) + '</tr>\n';
+  html += '<tr>' + cells(['人工成本', fmt(v.labor) + ' /年', '年运营成本合计', fmt(opCost)]) + '</tr>\n';
+  html += '<tr>' + cells(['景区日营业时间', v.operatingHours + ' 小时', '车辆利用率', (v.utilization * 100).toFixed(0) + '%']) + '</tr>\n';
+  html += '</table>\n';
+
+  // 客流与转化
+  html += '<table class="v3">' + hdr('客流与转化', 6) + '\n';
+  html += '<tr><th>时段</th><th>天数</th><th>日均客流</th><th>总客流</th><th>转化率</th><th>平均时长</th></tr>\n';
+  const wdDaily = parseFloat(document.getElementById('weekdayDailyFlow').value) || 0;
+  const weDaily = parseFloat(document.getElementById('weekendDailyFlow').value) || 0;
+  const hdDaily = parseFloat(document.getElementById('holidayDailyFlow').value) || 0;
+  html += '<tr>' + cells(['平日', v.weekdayDays + '天', wdDaily + '', v.weekdayFlow.toLocaleString(), (v.weekdayConv * 100).toFixed(1) + '%', v.weekdayDuration + 'h']) + '</tr>\n';
+  html += '<tr>' + cells(['周末', v.weekendDays + '天', weDaily + '', v.weekendFlow.toLocaleString(), (v.weekendConv * 100).toFixed(1) + '%', v.weekendDuration + 'h']) + '</tr>\n';
+  html += '<tr>' + cells(['假日', v.holidayDays + '天', hdDaily + '', v.holidayFlow.toLocaleString(), (v.holidayConv * 100).toFixed(1) + '%', v.holidayDuration + 'h']) + '</tr>\n';
+  html += '</table>\n';
+
+  // 定价与分成
+  html += '<table>' + hdr('定价与分成', 4) + '\n';
+  html += '<tr>' + cells(['单车每小时租金', fmt2(v.hourlyRent) + ' /小时', '年总营收', fmt(revenue)]) + '</tr>\n';
+  html += '<tr>' + cells(['景区分成', (v.scenicShare * 100).toFixed(0) + '%', '运营方分成', (v.operatorShare * 100).toFixed(0) + '%']) + '</tr>\n';
+  html += '<tr>' + cells(['投资方分成', (v.investorShare * 100).toFixed(0) + '%', '可分配利润', (gross >= 0 ? '' : '-') + fmt(Math.abs(gross))]) + '</tr>\n';
+  html += '</table>\n';
+
+  if (currentMode === 'reverseRent') {
+    html += '<table>' + hdr('反算结果', 2) + '\n<tr>' + cells(['目标回本周期', v.targetPayback + ' 年', '反算每小时租金', fmt2(v.hourlyRent) + ' /小时']) + '</tr>\n</table>\n';
+  }
+
+  if (currentMode === 'multiYear') {
+    const sp = getMultiYearSplits();
+    html += '<table class="v3">' + hdr('回本后公司分成比例', 6) + '\n';
+    html += '<tr><th>第1年</th><th>第2年</th><th>第3年</th><th>第4年</th><th>第5年</th><th>第6年起</th></tr>\n';
+    html += '<tr>' + cells([(sp.year1*100).toFixed(0)+'%', (sp.year2*100).toFixed(0)+'%', (sp.year3*100).toFixed(0)+'%', (sp.year4*100).toFixed(0)+'%', (sp.year5*100).toFixed(0)+'%', (sp.year6Plus*100).toFixed(0)+'%']) + '</tr>\n';
+    html += '</table>\n';
+
+    const my = simulateMultiYear(v, sp);
+    if (my) {
+      html += '<table>' + hdr('多年收益概览', 3) + '\n';
+      html += '<tr>' + cells(['3年累计净利', fmtM(my.r3) + '（ROI ' + my.roi3.toFixed(1) + '%）', '5年累计净利', fmtM(my.r5) + '（ROI ' + my.roi5.toFixed(1) + '%）', '7年累计净利', fmtM(my.r7) + '（ROI ' + my.roi7.toFixed(1) + '%）']) + '</tr>\n';
+      html += '</table>\n';
+
+      html += '<table>' + hdr('逐年明细', 4) + '\n';
+      html += '<tr><th>年份</th><th>公司分成</th><th>年收益</th><th>累计净利</th></tr>\n';
+      my.yearlyRows.forEach(r => {
+        html += '<tr>' + cells([r.year + '年', (r.share*100).toFixed(0) + '%', fmtM(r.income), fmtM(r.cumulative)]) + '</tr>\n';
+      });
+      html += '</table>\n';
+
+      const opts = optimizeMultiYear(v, sp);
+      html += '<table>' + hdr('投车数量优化对比', 5) + '\n';
+      html += '<tr><th>优化目标</th><th>最优车数</th><th>回本周期</th><th>3年净利</th><th>5年净利</th></tr>\n';
+      opts.forEach(o => {
+        html += '<tr>' + cells([o.label, o.q + ' 辆', o.payback, o.net3, o.net5]) + '</tr>\n';
+      });
+      html += '</table>\n';
+    }
+  }
+
+  html += '</body></html>';
+
+  const blob = new Blob(['﻿' + html], { type: 'application/vnd.ms-excel;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = scenicName + '_投回测算报告_' + dateStr + '.xls';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }
 
 function resetAll() {
